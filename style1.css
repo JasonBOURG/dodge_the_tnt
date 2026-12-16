@@ -1,0 +1,545 @@
+/* ============================================================
+   SECTION 1 : TABLEAU DE JEU (la grille)
+   ============================================================ */
+
+/* ===== Tableau de jeu : style de base ===== */
+/* "table" cible toutes les balises <table> de la page (ici, seulement la grille) */
+table {
+/* Fusionne les bordures des cases voisines en une seule (sinon il y aurait un espace entre elles) */
+border-collapse: collapse;
+/* Épaisseur de la bordure du tableau (le style et la couleur sont définis juste après/par défaut) */
+border: 2px;
+font-family: sans-serif;
+/* 0.8rem = 80 % de la taille de texte de base du navigateur */
+font-size: 0.8rem;
+/* Espace entre les lettres (peu utile ici : la grille ne contient pas de texte) */
+letter-spacing: 1px;
+/* Deux valeurs : haut/bas en pointillés, gauche/droite en trait plein */
+border-style: dashed solid;
+    /* "auto" des deux côtés = le tableau est centré horizontalement dans sa zone */
+    margin-left: auto;
+    margin-right: auto;
+
+}
+
+/* Une case de la grille (50x50 px). La couleur bleue sert de secours :
+   elle est remplacée par "transparent" dans les thèmes plus bas */
+th {
+    /* Taille fixe d'une case : toutes les positions du jeu se calculent sur cette taille */
+    width: 50px;
+    height: 50px;
+    background-color: blue;
+}
+
+/* Case où le joueur et un obstacle se rencontrent (collision) */
+/* Sélecteur : une <th> qui CONTIENT (:has) à la fois #player ET un élément .obstacle.
+   La partie se termine presque aussitôt (JS), donc cette couleur est très brève. */
+th:has(#player):has(.obstacle) {
+    background-color: blueviolet;
+}
+
+
+/* Case contenant un obstacle (couleur de base, redéfinie par chaque thème). */
+/* Colore toute la case qui contient un obstacle (c'est la case entière qui change de couleur,
+   pas seulement un petit carré à l'intérieur) */
+th:has(.obstacle) {
+    background-color: green;
+    /* Deux ombres INTÉRIEURES ("inset") séparées par une virgule :
+       1) un liseré noir de 2 px (0 0 0 2px = pas de décalage, pas de flou, 2 px d'épaisseur)
+       2) un halo blanc doux de 12 px de flou, qui donne un léger effet de relief */
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.45),
+                inset 0 0 12px rgba(255, 255, 255, 0.3);
+}
+
+/* ============================================================
+   SECTION 2 : JOUEUR ET BOSS (les deux ronds)
+   ============================================================ */
+
+/* ===== Joueur : un rond avec l'image de profil =====
+   border-radius: 50% = forme ronde ; background-size: cover = l'image remplit le rond ;
+   box-sizing: border-box = la bordure reste à l'intérieur de la case de 50 px.
+   La couleur de la bordure et de la lueur change selon la difficulté (voir plus bas). */
+#player {
+    /* 100 % de la case (50 px) : le joueur remplit exactement sa case */
+    width: 100%;
+    height: 100%;
+    background-color: red;       /* secours si l'image ne charge pas */
+    background-image: url("ressources/images/dark_crusader.jpg");
+    background-size: 225%;           /* zoom sur la tête (100% = image entière) */
+    background-position: 24% 5%;     /* cadrage : centré sur le casque et la couronne */
+    /* 50 % de rayon = cercle parfait */
+    border-radius: 50%;
+    /* Bordure blanche de 2 px ; sa couleur est remplacée par celle du thème plus bas */
+    border: 2px solid #ffffff;
+    /* La bordure est comptée DANS les 100 % de largeur/hauteur (sinon le rond déborderait de la case) */
+    box-sizing: border-box;
+    /* Animation douce si on modifie "transform" (non utilisé actuellement) */
+    transition: transform 0.3s ease;
+}
+
+/* ===== Boss : un rond plus lumineux que le joueur =====
+   Son image dépend de la difficulté (voir la section thèmes plus bas).
+   z-index: 2 le place au-dessus des autres éléments de la case. */
+#boss {
+    width: 100%;
+    height: 100%;
+    background-color: #000;      /* secours si l'image ne charge pas */
+    /* "cover" : l'image est agrandie pour remplir tout le rond, quitte à être rognée */
+    background-size: cover;
+    /* Image centrée dans le rond */
+    background-position: center;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    box-sizing: border-box;
+    /* "position: relative" est nécessaire pour que z-index fonctionne */
+    position: relative;
+    /* Plus la valeur est grande, plus l'élément passe devant les autres */
+    z-index: 2;
+}
+
+/* Nom du boss affiché entre le score et la grille */
+#boss-name {
+    /* "block" + "fit-content" : le bloc prend juste la largeur du texte... */
+    display: block;
+    width: fit-content;
+    /* ...et "auto" à gauche/droite le centre. Ordre : haut droite bas gauche */
+    margin: 0 auto 8px auto;
+
+    font-size: 20px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #eaeaec;
+    /* Ombre noire autour du texte pour qu'il reste lisible sur n'importe quel fond */
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+}
+
+/* ============================================================
+   SECTION 3 : PAGE, TITRE, SCORE ET MENUS
+   ============================================================ */
+
+/* Fond de secours de la page : visible seulement si les images
+   des calques .bg-layer (en bas du fichier) ne sont pas chargées */
+body {
+    background: #111;
+    /* 100vh = 100 % de la hauteur de la fenêtre */
+    height: 100vh;
+    /* "flex" : organise les enfants du body (ici <main>) sur une ligne */
+    display: flex;
+    justify-content: center; /* centre horizontalement */
+    /* Espace entre les enfants (peu visible ici) */
+    gap: 20px;
+}
+
+/* Bloc du titre "Dodge the Boss" */
+.title-menu{
+    display: block;
+    width:  fit-content;
+    padding: 15px 20px;
+    /* margin: auto = centré horizontalement */
+    margin: auto;
+
+    font-size: 22px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #4b69ff;
+}
+
+/* Texte du score ("Score: 12") */
+#score{
+    display: block;
+    width:  fit-content;
+    margin: auto;
+
+    font-size: 40px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #eaeaec;
+}
+
+/* Listes déroulantes (difficulté et mode). La virgule applique le même style aux deux. */
+#difficulty, #mode{
+    font-size: 22px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #ffffff;
+
+    background: #1f1f1f;
+    border: 2px solid #1f1f1f;
+    /* Coins arrondis */
+    border-radius: 12px;
+}
+
+/* Boutons "Jouer" et "Classement" + cadres des deux sélecteurs : même gabarit
+   pour que les quatre blocs du menu aient la même taille */
+#play-button, #leaderboard-button, #difficulty-container, #mode-container {
+    display: block;
+    /* 18 px en haut/bas, "auto" à gauche/droite = centré */
+    margin: 18px auto;
+    width: 300px;
+    height: 70px;
+    
+    font-size: 22px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #ffffff;
+
+    background: #1f1f1f;
+    border: 2px solid #686868;
+    border-radius: 12px;
+    /* Halo bleu léger autour du bloc (0 0 = pas de décalage ; 10px = flou) */
+    box-shadow: 0 0 10px rgba(75, 105, 255, 0.3);
+}
+
+
+/* Seuls les deux vrais boutons changent le curseur en main et s'animent au survol */
+#play-button, #leaderboard-button {
+    cursor: pointer;
+    /* Liste des propriétés qui changent en douceur (durée 0.25 s, mouvement "ease") */
+    transition: 
+        transform 0.25s ease,
+        box-shadow 0.25s ease,
+        background 0.25s ease,
+        border-color 0.25s ease;
+}
+
+/* Cadres des sélecteurs : ce style vient APRÈS le "display: block" ci-dessus,
+   donc il l'emporte et transforme ces cadres en conteneurs flex */
+#difficulty-container, #mode-container {
+    display: flex;
+    align-items: center;     /* centre verticalement le libellé et la liste */
+    justify-content: center; /* centre horizontalement */
+    text-align: center;
+}
+
+/* Boutons "Rejouer" et "Retour" (plus petits que "Jouer") */
+#replay-button, .go-back-button {
+    width:  150px;
+    /* Espace intérieur : 15 px en haut/bas, 20 px à gauche/droite */
+    padding: 15px 20px;
+    /* "inline" : les boutons se placent côte à côte (le conteneur flex les aligne ensuite) */
+    display: inline;
+
+    font-size: 12px;
+    font-weight: bold;
+    font-family: "Trebuchet MS", sans-serif;
+    color: #ffffff;
+
+    background: #1f1f1f;
+    border: 2px solid #686868;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: 
+        transform 0.25s ease,
+        box-shadow 0.25s ease,
+        background 0.25s ease,
+        border-color 0.25s ease;
+
+    box-shadow: 0 0 10px rgba(75, 105, 255, 0.3);
+}
+
+/* Rangée qui contient "Retour" et "Rejouer" sous la grille */
+.button-game-container {
+    display: flex;
+    justify-content: center; /* boutons centrés */
+    /* 10 px au-dessus, 0 ailleurs (ordre : haut droite bas gauche) */
+    padding: 10px 0px 0px 0px;
+    gap: 10px;               /* espace entre les deux boutons */
+    width: 100%;
+}
+
+/* Effet quand la souris est sur n'importe quel bouton de la page */
+button:hover {
+    background: #4b69ff;
+    border-color: #8ea2ff;
+    /* Agrandit le bouton de 7 % */
+    transform: scale(1.07);
+    /* Deux halos bleus superposés : un proche (15 px) et un plus large (30 px) */
+    box-shadow: 
+        0 0 15px rgba(75, 105, 255, 0.8),
+        0 0 30px rgba(75, 105, 255, 0.5);
+}
+/* Effet pendant le clic : le bouton se rétrécit légèrement */
+button:active {
+    transform: scale(0.96);
+    box-shadow: 0 0 5px rgba(75, 105, 255, 0.5);
+}
+
+/* ============================================================
+   SECTION 4 : THÈMES SELON LA DIFFICULTÉ
+   Le JS ajoute au <body> la classe theme-easy, theme-normal ou theme-hard.
+   Chaque règle "body.theme-xxx ..." ne s'applique donc qu'à la difficulté choisie.
+   ============================================================ */
+
+/* Thèmes selon la difficulté du jeu */
+/* ===== Thèmes selon la difficulté ===== */
+
+/* --- Image de la grille ---
+   L'image est posée UNE SEULE FOIS sur tout le tableau (#game-table),
+   et non sur chaque case : sinon l'image serait répétée dans chacune
+   des cases (effet mosaïque).
+   Le linear-gradient ajoute un voile noir à 35 % par-dessus l'image
+   pour que le joueur et les obstacles restent bien visibles.
+   (baisser 0.35 pour un fond plus clair, l'augmenter pour plus sombre) */
+   
+/* Un "linear-gradient" avec deux fois la même couleur = un simple voile uniforme.
+   Les images de fond se superposent : la première de la liste est au-dessus. */
+body.theme-easy #game-table {
+    background-image: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)),
+                      url("ressources/images/lucaria_background.jpg");
+}
+body.theme-normal #game-table {
+    background-image: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)),
+                      url("ressources/images/caelid_background1.webp");
+}
+body.theme-hard #game-table {
+    background-image: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)),
+                      url("ressources/images/Caelid_Messmer_Background.webp");
+}
+
+/* Réglages communs : l'image couvre toute la grille et reste centrée */
+#game-table {
+    background-size: cover;
+    background-position: center;
+}
+
+/* --- Cases transparentes ---
+   Les cases n'ont plus de couleur propre : on voit l'image du tableau
+   à travers elles. Les cases occupées (obstacle, mur) reprennent une
+   couleur grâce aux règles plus spécifiques ci-dessous. */
+/* La virgule applique la même règle aux trois thèmes. Elle écrase la couleur bleue
+   de secours de "th" tout en haut du fichier. */
+body.theme-easy th,
+body.theme-normal th,
+body.theme-hard th {
+    background: transparent;
+}
+
+/* --- Facile : univers glacial (boss : Roi de la Nuit) ---
+   Joueur : bordure et lueur bleu clair.
+   Obstacles : blocs de glace (blanc bleuté) ; murs : bleu glacier plus soutenu. */
+body.theme-easy #player {
+    border-color: #38bdf8;           /* remplace le blanc de la bordure */
+    box-shadow: 0 0 10px #38bdf8;    /* lueur de la même couleur autour du rond */
+}
+/* Skin du boss de la difficulté Facile */
+body.theme-easy #boss {
+    background-image: url("ressources/images/Roi_de_la_nuit.jpeg");
+    box-shadow: 0 0 14px #9be7ff;
+}
+body.theme-easy th:has(.obstacle) {
+    background-color: #d6f1ff;   /* obstacle : glace */
+}
+/* Un mur est un obstacle qui a AUSSI la classe "wall" : cette règle, écrite après,
+   l'emporte sur la précédente (même priorité = la dernière gagne) */
+body.theme-easy th:has(.wall) {
+    background-color: #7cc4ea;   /* mur (obstacle spécial du mode "walls") : glacier */
+}
+
+/* --- Normal : terres rouges et braises (boss : Radahn) ---
+   Obstacles : orange braise, bien visible sur le ciel rouge sombre ; murs : or pâle. */
+body.theme-normal #player {
+    border-color: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+}
+body.theme-normal #boss {
+    background-image: url("ressources/images/Radhan.webp");
+    box-shadow: 0 0 14px #ff5a36;
+}
+body.theme-normal th:has(.obstacle) {
+    background-color: #ff8a2b;   /* obstacle : braise */
+}
+body.theme-normal th:has(.wall) {
+    background-color: #ffd166;   /* mur : or pâle */
+}
+
+/* --- Difficile : ambiance de flammes (boss : Messmer) ---
+   Obstacles : or en fusion ; murs : orange vif. */
+body.theme-hard #player {
+    border-color: #fb923c;
+    box-shadow: 0 0 10px #fb923c;
+}
+body.theme-hard #boss {
+    background-image: url("ressources/images/Messmer.jpg");
+    box-shadow: 0 0 14px #ff7a00;
+}
+body.theme-hard th:has(.obstacle) {
+    background-color: #ffd23f;   /* obstacle : or en fusion */
+}
+body.theme-hard th:has(.wall) {
+    background-color: #ff6a00;   /* mur : orange vif */
+}
+
+/* ============================================================
+   SECTION 5 : CLASSEMENT
+   ============================================================ */
+
+/* Style pour le classement  */
+/* Zone qui contient le panneau du classement */
+#leaderboard-menu {
+    /* Hauteur minimale = 60 % de la fenêtre */
+    min-height: 60vh;
+    padding: 40px 0;
+}
+
+/* Panneau central (effet "verre dépoli") */
+.leaderboard-panel {
+
+/* Fond noir à 35 % d'opacité : le dernier chiffre de rgba est la transparence */
+background: rgba(0,0,0, 0.35);
+border: 1px solid rgba(148, 163, 255, 0.5);
+/* Grande ombre portée (18 px vers le bas, 45 px de flou) pour détacher le panneau */
+box-shadow: 0 18px 45px rgba(15,23,42, 0.6);
+border-radius: 24px;
+padding: 28px 32px 22px;
+min-width: 320px;
+max-width: 420px;
+/* Floute ce qui se trouve DERRIÈRE le panneau (le fond d'écran) */
+backdrop-filter: blur(10px);
+margin: 0 auto; 
+
+/* Animation du panneau de classement  */
+/* Joue l'animation "leaderboard-panel-in" (définie en bas de cette section) en 0,4 s */
+animation: leaderboard-panel-in 0.4s ease-out;
+
+}
+
+/* Titre "Classement" */
+.leaderboard-title  {
+
+margin: 0 0 16px;
+text-align: center;
+font-family: "Trebuchet MS", sans-serif; 
+font-size: 26px;
+font-weight: 700;
+color: #e5e7ff;
+/* Lueur violette autour des lettres */
+text-shadow: 0 0 18px rgba(129,140,248,0.8);
+
+}
+
+/* La liste des scores */
+#leaderboard {
+
+/* Retire les numéros/puces par défaut de la liste */
+list-style: none;
+margin: 0 0 16px;
+padding: 0;
+/* Hauteur maximale : au-delà, une barre de défilement apparaît (overflow-y: auto) */
+max-height: 260px;
+overflow-y: auto;
+
+}
+
+/* Une ligne du classement (nom à gauche, score à droite) */
+#leaderboard li {
+
+display: flex;
+align-items: center;
+/* "space-between" pousse le premier élément à gauche et le dernier à droite */
+justify-content: space-between;
+gap: 12px;
+padding: 10px 16px;
+margin-bottom: 8px;
+background: rgba(15,23,42,0.85);
+border-radius: 14px;
+border: 1px solid rgba(129,140,248, 0.35);
+box-shadow: 0 4px 12px rgba(15,23,42, 0.7);
+color: #e5e7eb;
+font-family: "Trebuchet MS", sans-serif;
+/* Chaque ligne apparaît en glissant ; "forwards" garde l'état final après l'animation */
+animation: leaderboard-appear 0.35s ease forwards;
+
+}
+
+/* Pastille du rang (1, 2, 3...). Ces classes (.rank-badge, .player-name, .player-score)
+   sont prêtes dans le CSS mais le JS actuel n'en génère pas encore : il écrit seulement
+   "nom : score" dans chaque ligne. */
+.rank-badge {
+    min-width: 42px;
+    text-align: center;
+    font-weight: 700;
+    padding: 4px 0;
+    /* 999px = bords totalement arrondis (forme de pilule) */
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 255, 0.6);
+}
+
+/* Nom du joueur : prend toute la place libre et se tronque avec "..." s'il est trop long */
+.player-name {
+    flex: 1;
+    white-space: nowrap;        /* interdit le retour à la ligne */
+    overflow: hidden;           /* cache ce qui dépasse */
+    text-overflow: ellipsis;    /* affiche "..." à la place */
+}
+
+.player-score {
+
+    font-weight: 700;
+
+}
+
+/* couleurs pour le top3 dans le classement   */
+/* :nth-child(1) = première ligne de la liste, etc. -> or, argent, bronze/rose */
+
+#leaderboard li:nth-child(1) .rank-badge { background: #facc15; color: #1f2937; }
+#leaderboard li:nth-child(2) .rank-badge { background: #e5e7eb; color: #1f2937; }
+#leaderboard li:nth-child(3) .rank-badge { background: #fb7185; color: #1f2937; }
+
+
+/* Animation d'une ligne : part invisible et 8 px plus bas, finit visible à sa place */
+@keyframes leaderboard-appear {
+
+from { opacity: 0; transform: translateY(8px); }
+to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Animation du panneau : part invisible, 10 px plus bas et légèrement rétréci (96 %),
+   finit à sa taille normale */
+@keyframes leaderboard-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ============================================================
+   SECTION 6 : FOND DE PAGE AVEC FONDU
+   ============================================================ */
+
+/* ===== Fond de la page avec fondu entre les difficultés =====
+   Trois calques empilés (un par difficulté) en plein écran, derrière
+   le contenu. Le JavaScript ajoute la classe "active" à celui de la
+   difficulté choisie : son opacité passe à 1 et les autres à 0,
+   ce qui crée le fondu. */
+
+/*fonction qui permet d'effectuer l'animation de transition*/
+
+.bg-layer {
+    /* "fixed" : le calque reste collé à la fenêtre, même si on fait défiler la page */
+    position: fixed;
+    /* "inset: 0" = top, right, bottom, left à 0 : le calque couvre tout l'écran */
+    inset: 0;                 
+    z-index: -1;              /* derrière le contenu */
+    background-size: cover;
+    background-position: center;
+    /* Invisible par défaut ; seul le calque "active" devient visible */
+    opacity: 0;
+    /* Quand l'opacité change, elle passe en douceur en 0,8 s : c'est ce qui fait le fondu */
+    transition: opacity 0.8s ease;   /* durée du fondu */
+}
+
+/* Calque visible (celui de la difficulté en cours) */
+.bg-layer.active {
+    opacity: 1;
+}
+
+/* Image de fond de chaque difficulté */
+/* Chaque calque est repéré par son id (défini dans le HTML) */
+#bg-easy   { background-image: url("ressources/images/landscape.webp"); }
+#bg-normal { background-image: url("ressources/images/brume.webp"); }
+#bg-hard   { background-image: url("ressources/images/caelid.jpg"); }

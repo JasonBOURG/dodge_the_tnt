@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Dodge the Boss</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="stylesheet" href="style1.css" />
+    <script src="script1.js" defer></script>
+</head>
+<body>
+    <!-- Trois calques d'image de fond, un par difficulté.
+         Le JS ajoute la classe "active" à celui qui correspond à la difficulté choisie ;
+         le CSS fait alors le fondu entre eux -->
+    <div class="bg-layer" id="bg-easy"></div>
+    <div class="bg-layer" id="bg-normal"></div>
+    <div class="bg-layer" id="bg-hard"></div>
+
+    <!-- Contenu principal de la page -->
+    <main>
+        <!-- Conteneur du titre (stylé par .title-menu dans le CSS) -->
+        <div class="title-menu">
+            <!-- Titre principal du jeu -->
+            <h1>Dodge the Boss</h1>
+        </div>
+
+        <!-- ===== Menu principal (page d'accueil) ===== -->
+        <div id="main-menu">
+            <!-- Bouton qui lance la partie (écouté par le JS via son id) -->
+            <button type="button" id="play-button">Jouer</button>
+            <!-- Bouton qui ouvre l'écran du classement -->
+            <button type="button" id="leaderboard-button">Classement</button>
+
+            <!-- Sélecteur de difficulté -->
+            <div id="difficulty-container">
+                <!-- Libellé lié à la liste par for="difficulty" : cliquer dessus active la liste -->
+                <label for="difficulty">Difficulté :</label>
+                <!-- Liste déroulante ; sa valeur détermine la taille de la grille,
+                     la vitesse, le thème (images) ET le boss affronté -->
+                <select id="difficulty">
+                    <!-- value = ce que lit le JavaScript ; le texte = ce que voit le joueur -->
+                    <option value="easy">Facile</option>
+                    <!-- selected : option choisie par défaut au chargement -->
+                    <!-- Normal = boss "Radahn" -->
+                    <option value="normal" selected>Normal</option>
+                    <!-- Difficile = boss "Messmer" -->
+                    <option value="hard">Difficile</option>
+                </select>
+            </div>
+
+            <!-- Sélecteur de mode de jeu-->
+            <div id="mode-container">
+                <!-- Libellé de la liste des modes -->
+                <label for="mode">Mode :</label>
+                <!-- Liste déroulante des modes ; lue par le JS dans play() -->
+                <select id="mode">
+                    <!-- Mode 1 : uniquement des blocs isolés (choisi par défaut) -->
+                    <option value="1" selected>Only blocks</option>
+                    <!-- Mode 2 : blocs, avec un mur complet de temps en temps -->
+                    <option value="2">Blocks + Walls</option>
+                    <!-- Mode 3 : uniquement des murs avec un passage libre -->
+                    <option value="3">Only walls</option>
+                    <!-- Mode 4 : mode de test (aucun obstacle, seul le boss est actif) -->
+                    <option value="4">Debug</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- ===== Écran de jeu ===== -->
+        <!-- hidden="true" : masqué au départ ; le JS le montre avec gotoPlaymode() -->
+        <div id="game-area" hidden="true">
+            <!-- Affichage du score, mis à jour par le JS à chaque seconde de jeu -->
+            <div id="score">Score: 0</div>
+
+            <!-- Nom du boss de la partie, rempli par le JS dans play() -->
+            <div id="boss-name"></div>
+
+            <!-- Zone de jeu -->
+            <!-- Tableau vide : le JS y crée les lignes <tr> et les cases <th> de la grille,
+                 puis y place le joueur, le boss et les obstacles.
+                 Il porte aussi l'image de fond de la grille (via le CSS). -->
+            <table id="game-table"></table>
+
+            <!-- Boutons sous la grille (alignés par .button-game-container) -->
+            <div class="button-game-container">
+                <!-- Retour au menu ; la classe permet au JS de brancher tous les boutons "retour" d'un coup -->
+                <button type="button" class="go-back-button">Retour</button>
+                <!-- Relance la partie (restart() dans le JS) -->
+                <button type="button" id="replay-button">Rejouer</button>
+            </div>
+        </div>
+
+        <!-- ===== Écran du classement ===== -->
+        <!-- Menu pour le classement -->
+        <!-- Masqué au départ ; affiché par gotoLeaderboard() -->
+        <div id="leaderboard-menu" hidden="true">
+            <!-- Panneau stylé (fond flou, bordure arrondie) -->
+            <div class="leaderboard-panel">
+                <!-- Titre du classement -->
+                <h2 class="leaderboard-title">Classement</h2>
+
+                <!-- Liste numérotée remplie par le JS (showClassement) avec un <li> par score -->
+                <ol id="leaderboard"></ol>
+
+                <!-- Deuxième bouton "retour", même classe que celui de l'écran de jeu -->
+                <button type="button" class="go-back-button">Retour</button>
+            </div>
+        </div>
+
+    </main>
+</body>
+
+</html>
